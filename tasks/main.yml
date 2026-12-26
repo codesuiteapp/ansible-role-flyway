@@ -22,7 +22,7 @@
   loop:
     - { src: "mysql-connector-j-8.3.0.jar", dest: "{{ flyway_home }}/drivers" }
     - { src: "jackson-databind-2.15.3.jar", dest: "{{ flyway_home }}/drivers" }
-    - { src: "V1__Init_Example.sql", dest: "{{ flyway_data }}" }
+
 
 - name: Copy file
   ansible.builtin.template:
@@ -30,13 +30,32 @@
     dest: "{{ item.dest }}"
     owner: "{{ adm_user }}"
     group: "{{ adm_group }}"
-    mode: '0644'
-    backup: true
+    mode: '0600'
+    backup: false
+  no_log: true
+  diff: false
   loop:
     - { src: '.env.j2', dest: '{{ flyway_home }}/.env' }
     - { src: 'docker-compose.yml.j2', dest: '{{ flyway_home }}/docker-compose.yml' }
 
-- name: Restart flyway
-  ansible.builtin.shell: echo success
-  notify:
-    - Restart flyway
+- name: Guard the legacy example before running migrations
+  when: flyway_run_migrations | bool
+  block:
+    - name: Check for the legacy demo migration
+      ansible.builtin.stat:
+        path: "{{ flyway_data }}/V1__Init_Example.sql"
+      register: flyway_demo
+
+    - name: Require manual review of existing migration history
+      ansible.builtin.assert:
+        that: not flyway_demo.stat.exists
+        fail_msg: Review the legacy demo SQL and schema history before migration.
+
+    - name: Run Flyway once and propagate its exit code
+      ansible.builtin.command: "{{ docker_compose_bin }} run --rm flyway migrate"
+      args:
+        chdir: "{{ flyway_home }}"
+      register: flyway_execution
+      changed_when: "'successfully applied' in flyway_execution.stdout | lower"
+      no_log: true
+      when: not ansible_check_mode

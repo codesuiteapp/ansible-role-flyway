@@ -30,3 +30,5 @@ create_user: false
 adm_user: "appadm"
 adm_group: "appadm"
 adm_uid: "1000"
+
+flyway_run_migrations: false
