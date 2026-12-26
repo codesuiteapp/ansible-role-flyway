@@ -7,11 +7,11 @@ services:
       - "TZ=Asia/Seoul"
       - "FLYWAY_URL={{ flyway_url }}"
       - "FLYWAY_USER={{ flyway_user }}"
-      - "FLYWAY_PASSWORD={{ flyway_password }}"
+      - {{ ("FLYWAY_PASSWORD=" ~ flyway_password) | replace("$", "$$") | to_json }}
       - "FLYWAY_JAR_DIRS=/flyway/drivers"
       - "FLYWAY_LOCATIONS=filesystem:/flyway/sql"
     command: [ "migrate" ]
     volumes:
       - {{ flyway_home }}/drivers:/flyway/drivers
       - {{ flyway_data }}:/flyway/sql
-    restart: unless-stopped
+    restart: "no"
